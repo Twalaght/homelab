@@ -5,11 +5,11 @@ services:
         image: hkotel/mealie:v3.33.0@sha256:43e341f29ce3929e90ba3492e6f72046793bb18833d81138b0b0149903882392
         container_name: mealie
         volumes:
-        -   ${SERVER_DATA_PATH}/mealie:/app/data
+        -   /var/lib/homelab/data/mealie:/app/data
         environment:
         -   ALLOW_SIGNUP=false
-        -   PUID=1000
-        -   PGID=1000
+        -   PUID=621
+        -   PGID=621
         -   TZ=${SERVER_TIME_ZONE}
         -   BASE_URL=https://mealie.${DOMAIN_NAME}
         restart: unless-stopped
@@ -20,13 +20,15 @@ services:
         -   traefik.http.services.mealie.loadbalancer.server.port=9000
         cap_add:
         -   CHOWN
+        -   SETUID
+        -   SETGID
         cap_drop:
         -   ALL
         deploy:
             resources:
                 limits:
                     cpus: '0.2'
-                    memory: 400M
+                    memory: 500M
         read_only: true
         security_opt:
         -   no-new-privileges:true
@@ -35,5 +37,5 @@ services:
         -   /run
 networks:
     default:
-        name: ${OVERLAY_NETWORK}
+        name: overlay
         external: true
