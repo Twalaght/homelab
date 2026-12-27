@@ -1,33 +1,69 @@
 ---
+name: headscale
 services:
-    headscale:
-        image: headscale/headscale:0.29.8
-        container_name: headscale
-        restart: unless-stopped
-        command: serve
-        volumes:
-        -   ${SERVER_CONFIG_PATH}/headscale:/etc/headscale
-        -   ${SERVER_DATA_PATH}/headscale:/var/lib/headscale
-        labels:
-        -   traefik.enable=true
-        -   traefik.http.routers.headscale.entrypoints=public
-        -   traefik.http.routers.headscale.rule=Host(`headscale.${DOMAIN_NAME}`)
-        -   traefik.http.services.headscale.loadbalancer.server.port=8080
     headplane:
-        image: ghcr.io/tale/headplane:0.7.1
+        image: ghcr.io/tale/headplane:0.8.4@sha256:689cd5f10ba5b89ee261060864e6eddf2ec7eafb4cc18933d976e6e89af86dff
         container_name: headplane
-        restart: unless-stopped
+        depends_on:
+            headscale:
+                condition: service_healthy
         volumes:
-        -   ${SERVER_CONFIG_PATH}/headplane/config.yaml:/etc/headplane/config.yaml
-        -   ${SERVER_CONFIG_PATH}/headscale/config.yaml:/etc/headscale/config.yaml
-        -   ${SERVER_DATA_PATH}/headplane:/var/lib/headplane
+        -   /var/lib/homelab/config/headscale/config.yaml:/etc/headscale/config.yaml
+        -   /var/lib/homelab/config/headplane/config.yaml:/etc/headplane/config.yaml
+        -   /var/lib/homelab/data/headplane:/var/lib/headplane
         -   /var/run/docker.sock:/var/run/docker.sock:ro
+        restart: unless-stopped
         labels:
         -   traefik.enable=true
         -   traefik.http.routers.headplane.entrypoints=private
         -   traefik.http.routers.headplane.rule=Host(`headplane.${DOMAIN_NAME}`)
         -   traefik.http.services.headplane.loadbalancer.server.port=3000
+        user: 621:621
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        read_only: true
+        security_opt:
+        -   no-new-privileges:true
+        tmpfs:
+        -   /tmp
+    headscale:
+        image: headscale/headscale:0.29.9@sha256:283bc78297214ae91da36c90ac0ee71c81a98afc2d47e0f4bd1eecde049ae1c8
+        container_name: headscale
+        volumes:
+        -   /var/lib/homelab/config/headscale:/etc/headscale
+        -   /var/lib/homelab/data/headscale:/var/lib/headscale
+        command: serve
+        restart: unless-stopped
+        healthcheck:
+            test: [CMD, headscale, health]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 15s
+        labels:
+        -   traefik.enable=true
+        -   traefik.http.routers.headscale.entrypoints=public
+        -   traefik.http.routers.headscale.rule=Host(`headscale.${DOMAIN_NAME}`)
+        -   traefik.http.services.headscale.loadbalancer.server.port=8080
+        user: 621:621
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        read_only: true
+        security_opt:
+        -   no-new-privileges:true
+        tmpfs:
+        -   /var/run/headscale:uid=621,gid=621
 networks:
     default:
-        name: ${OVERLAY_NETWORK}
+        name: overlay
         external: true
