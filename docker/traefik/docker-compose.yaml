@@ -1,0 +1,74 @@
+---
+name: traefik
+services:
+    socket-proxy:
+        image: lscr.io/linuxserver/socket-proxy:3.4.11@sha256:5f4dee49e62acf80706d93b84b6b961369a2678c4ed637e424944de20bb3d775
+        container_name: traefik-socket-proxy
+        volumes:
+        -   /var/run/docker.sock:/var/run/docker.sock:ro
+        environment:
+        -   CONTAINERS=1
+        -   POST=0
+        -   EVENTS=1
+        -   PING=1
+        -   VERSION=1
+        networks:
+        -   traefik_socket
+        restart: unless-stopped
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        read_only: true
+        security_opt:
+        -   no-new-privileges:true
+        tmpfs:
+        -   /run
+    traefik:
+        image: traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
+        container_name: traefik
+        depends_on:
+        -   socket-proxy
+        volumes:
+        -   ${SERVER_CONFIG_PATH}/traefik:/etc/traefik
+        -   ${SERVER_DATA_PATH}/traefik/ssl-certs:/ssl-certs
+        environment:
+        -   CF_API_EMAIL=${CLOUDFLARE_API_EMAIL}
+        -   CF_DNS_API_TOKEN=${CLOUDFLARE_DNS_API_TOKEN}
+        ports:
+        -   0.0.0.0:80:80
+        -   0.0.0.0:443:443
+        -   0.0.0.0:9009:8080
+        networks:
+        -   overlay
+        -   traefik_socket
+        restart: unless-stopped
+        healthcheck:
+            test: [CMD, traefik, healthcheck]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 30s
+        labels:
+        -   traefik.enable=true
+        -   traefik.http.routers.traefik.entrypoints=private
+        -   traefik.http.routers.traefik.rule=Host(`traefik.${DOMAIN_NAME}`)
+        -   traefik.http.routers.traefik.service=api@internal
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        read_only: true
+        security_opt:
+        -   no-new-privileges:true
+networks:
+    overlay:
+        external: true
+    traefik_socket:
+        internal: true
