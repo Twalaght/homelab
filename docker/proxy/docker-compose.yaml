@@ -1,0 +1,38 @@
+---
+name: proxy
+services:
+    gluetun-proxy:
+        image: qmcgaw/gluetun:v3.41.4@sha256:c6ae7a7bc5b9c9e17eacd11e22ef9f08b0cda8a324df38178a5f7f39161cf891
+        container_name: gluetun-proxy
+        secrets:
+        -   wireguard_addresses
+        -   wireguard_private_key
+        environment:
+        -   TZ=${SERVER_TIME_ZONE}
+        -   VPN_SERVICE_PROVIDER=mullvad
+        -   VPN_TYPE=wireguard
+        -   SERVER_COUNTRIES="New Zealand"
+        -   HTTPPROXY="on"
+        -   HTTPPROXY_LISTENING_ADDRESS=":8888"
+        -   HTTPPROXY_STEALTH="on"
+        ports:
+        -   0.0.0.0:8888:8888
+        restart: unless-stopped
+        cap_add:
+        -   NET_ADMIN
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        devices:
+        -   /dev/net/tun:/dev/net/tun
+        security_opt:
+        -   no-new-privileges:true
+secrets:
+    wireguard_addresses:
+        file: /run/secrets/gluetun_proxy/wireguard_addresses
+    wireguard_private_key:
+        file: /run/secrets/gluetun_proxy/wireguard_private_key
