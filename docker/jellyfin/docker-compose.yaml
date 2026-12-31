@@ -16,7 +16,7 @@ services:
         -   ${SERVER_DATA_PATH}/jellyfin/data:/data/jellyfin
         -   ${SERVER_CACHE_PATH}/jellyfin/cache:/cache
         -   ${SERVER_CACHE_PATH}/jellyfin/metadata:/data/jellyfin/metadata
-        -   ${NAS_MEDIA_PATH}/main:/data/nas_main:ro
+        -   ${NAS_MEDIA_PATH_MAIN}:/data/nas_main:ro
         -   ${NAS_MEDIA_PATH}/movies:/data/nas_movies
         -   ${NAS_MEDIA_PATH}/shows:/data/nas_shows
         -   ${NAS_MEDIA_PATH}/misc:/data/nas_misc
@@ -25,8 +25,9 @@ services:
         -   traefik.http.routers.jellyfin.entrypoints=private
         -   traefik.http.routers.jellyfin.rule=Host(`jellyfin.${DOMAIN_NAME}`)
         -   traefik.http.services.jellyfin.loadbalancer.server.port=8096
-    jellyseerr:
-        image: fallenbagel/jellyseerr
+    seerr:
+        image: ghcr.io/seerr-team/seerr:latest
+        init: true
         container_name: jellyseerr
         restart: unless-stopped
         environment:
@@ -42,3 +43,4 @@ networks:
     default:
         name: ${OVERLAY_NETWORK}
         external: true
+
