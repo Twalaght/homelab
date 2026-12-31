@@ -1,39 +1,49 @@
 ---
+name: caddy
 services:
     caddy:
-        image: caddy:latest
+        image: caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
         container_name: caddy
-        restart: unless-stopped
         volumes:
         -   ${SERVER_CONFIG_PATH}/caddy/Caddyfile:/etc/caddy/Caddyfile
         -   ${SERVER_CONFIG_PATH}/caddy/config:/config
         -   ${SERVER_DATA_PATH}/caddy/site:/srv
-        -   ${SERVER_DATA_PATH}/caddy/data:/data
         -   ${SERVER_DATA_PATH}/caddy/blog:/blog
+        -   ${SERVER_DATA_PATH}/caddy/data:/data
+        restart: unless-stopped
         labels:
-        # Expose the container
+      # Expose the container
         -   traefik.enable=true
-        # Handle regular traffic to the domain without any subdomain
+
+      # Handle regular traffic to the domain without any subdomain
         -   traefik.http.routers.caddy.service=caddy
         -   traefik.http.routers.caddy.entrypoints=public
         -   traefik.http.routers.caddy.rule=Host(`${DOMAIN_NAME}`)
         -   traefik.http.services.caddy.loadbalancer.server.port=80
-        # Handle blog traffic
+      # Handle blog traffic
         -   traefik.http.routers.blog.service=blog
         -   traefik.http.routers.blog.entrypoints=public
         -   traefik.http.routers.blog.rule=Host(`blog.${DOMAIN_NAME}`)
         -   traefik.http.services.blog.loadbalancer.server.port=81
-        # Define middleware to redirect to the 404 page
+      # Define middleware to redirect to the 404 page
         -   traefik.http.middlewares.404-redirect.redirectregex.regex=^.*$
         -   traefik.http.middlewares.404-redirect.redirectregex.replacement=https://${DOMAIN_NAME}/404.html
-        # Define the catch-all service for invalid requests
+      # Define the catch-all service for invalid requests
         -   traefik.http.routers.fallback.service=fallback
         -   traefik.http.routers.fallback.entrypoints=public
         -   traefik.http.routers.fallback.priority=1
         -   traefik.http.routers.fallback.rule=HostRegexp(`(?i)^.*.?${DOMAIN_NAME}$`)
         -   traefik.http.routers.fallback.middlewares=404-redirect
         -   traefik.http.services.fallback.loadbalancer.server.port=80
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        read_only: true
+        security_opt:
+        -   no-new-privileges:true
 networks:
     default:
-        name: ${OVERLAY_NETWORK}
+        name: overlay
         external: true
