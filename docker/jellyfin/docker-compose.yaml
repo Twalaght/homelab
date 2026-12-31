@@ -1,46 +1,74 @@
 ---
+name: jellyfin
 services:
     jellyfin:
-        image: jellyfin/jellyfin:latest
+        image: jellyfin/jellyfin:unstable@sha256:ef02eb18e9d3ef14eb5f1a0fd92e195417856bed6df6e5abd30528244257e65c
         container_name: jellyfin
-        restart: unless-stopped
-        devices:
-        -   /dev/dri/renderD128:/dev/dri/renderD128
-        environment:
-        -   PUID=1000
-        -   PGID=1000
-        -   TZ=${SERVER_TIME_ZONE}
         volumes:
-        -   ${SERVER_CONFIG_PATH}/jellyfin:/config
-        -   ${SERVER_DATA_PATH}/jellyfin/config_data:/config/data
-        -   ${SERVER_DATA_PATH}/jellyfin/data:/data/jellyfin
-        -   ${SERVER_CACHE_PATH}/jellyfin/cache:/cache
-        -   ${SERVER_CACHE_PATH}/jellyfin/metadata:/data/jellyfin/metadata
+        -   /var/lib/homelab/config/jellyfin/jellyfin:/config
+        -   /var/lib/homelab/data/jellyfin/jellyfin/config_data:/config/data
+        -   /var/lib/homelab/data/jellyfin/jellyfin/config_metadata:/config/metadata
+        -   /var/lib/homelab/data/jellyfin/jellyfin/data:/data/jellyfin
+        -   /var/lib/homelab/cache/jellyfin/jellyfin/cache:/cache
+        -   /var/lib/homelab/cache/jellyfin/jellyfin/metadata:/data/jellyfin/metadata
         -   ${NAS_MEDIA_PATH_MAIN}:/data/nas_main:ro
         -   ${NAS_MEDIA_PATH}/movies:/data/nas_movies
         -   ${NAS_MEDIA_PATH}/shows:/data/nas_shows
         -   ${NAS_MEDIA_PATH}/misc:/data/nas_misc
+        environment:
+        -   PUID=621
+        -   PGID=621
+        -   TZ=${SERVER_TIME_ZONE}
+        restart: unless-stopped
         labels:
         -   traefik.enable=true
         -   traefik.http.routers.jellyfin.entrypoints=private
         -   traefik.http.routers.jellyfin.rule=Host(`jellyfin.${DOMAIN_NAME}`)
         -   traefik.http.services.jellyfin.loadbalancer.server.port=8096
+        deploy:
+            resources:
+                limits:
+                    cpus: '4.0'
+                    memory: 4G
+        devices:
+        -   /dev/dri/renderD128:/dev/dri/renderD128
+        security_opt:
+        -   no-new-privileges:true
     seerr:
-        image: ghcr.io/seerr-team/seerr:latest
-        init: true
+        image: ghcr.io/seerr-team/seerr:v3.5.2@sha256:ccddd8e5c5b026790b447f4c97937751083227584c793864db218b460def7959
         container_name: jellyseerr
-        restart: unless-stopped
+        depends_on:
+            jellyfin:
+                condition: service_healthy
+        volumes:
+        -   /var/lib/homelab/data/jellyseer:/app/config
         environment:
         -   TZ=${SERVER_TIME_ZONE}
-        volumes:
-        -   ${SERVER_CONFIG_PATH}/jellyseer:/app/config
+        restart: unless-stopped
+        healthcheck:
+            test: wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 30s
         labels:
         -   traefik.enable=true
         -   traefik.http.routers.jellyseer.entrypoints=private
         -   traefik.http.routers.jellyseer.rule=Host(`jellyseer.${DOMAIN_NAME}`)
         -   traefik.http.services.jellyseer.loadbalancer.server.port=5055
+        user: 621:621
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        init: true
+        read_only: true
+        security_opt:
+        -   no-new-privileges:true
 networks:
     default:
-        name: ${OVERLAY_NETWORK}
+        name: overlay
         external: true
-
