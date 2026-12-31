@@ -1,0 +1,36 @@
+---
+name: navidrome
+services:
+    navidrome:
+        image: deluan/navidrome:develop@sha256:f70dbd73b200e964b9925c5cc6da2643b50a348bcd1df18bc58846e4ad639b36
+        container_name: navidrome
+        volumes:
+        -   /var/lib/homelab/data/navidrome:/data
+        -   /mnt/wolfram/media/music:/music:ro
+        restart: unless-stopped
+        healthcheck:
+            test: [CMD, curl, -fs, http://localhost:4533/ping]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 30s
+        labels:
+        -   traefik.enable=true
+        -   traefik.http.routers.navidrome.entrypoints=public
+        -   traefik.http.routers.navidrome.rule=Host(`navidrome.${DOMAIN_NAME}`)
+        -   traefik.http.services.navidrome.loadbalancer.server.port=4533
+        user: 621:621
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.5'
+                    memory: 500M
+        read_only: true
+        security_opt:
+        -   no-new-privileges:true
+networks:
+    default:
+        name: overlay
+        external: true
