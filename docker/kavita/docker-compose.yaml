@@ -1,0 +1,44 @@
+---
+name: kavita
+services:
+    kavita:
+        image: linuxserver/kavita:0.9.2@sha256:d04fb37d8c743ccee698dfccb23738b5136177ac47c7232a62c94f3e25903480
+        container_name: kavita
+        volumes:
+        -   /var/lib/homelab/config/kavita:/config
+        -   /mnt/wolfram_main_comics:/comics
+        environment:
+        -   PUID=621
+        -   PGID=621
+        -   TZ=${SERVER_TIME_ZONE}
+        restart: unless-stopped
+        healthcheck:
+            test: [CMD, curl, -f, http://localhost:5000/api/Health]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 30s
+        labels:
+        -   traefik.enable=true
+        -   traefik.http.routers.kavita.entrypoints=private
+        -   traefik.http.routers.kavita.rule=Host(`kavita.${DOMAIN_NAME}`)
+        -   traefik.http.services.kavita.loadbalancer.server.port=5000
+        cap_add:
+        -   CHOWN
+        -   SETUID
+        -   DAC_OVERRIDE
+        -   FOWNER
+        -   SETGID
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '1.0'
+                    memory: 1000M
+        security_opt:
+        -   no-new-privileges:true
+networks:
+    default:
+        name: overlay
+        external: true
