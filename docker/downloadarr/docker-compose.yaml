@@ -1,0 +1,216 @@
+---
+name: downloadarr
+services:
+    flaresolverr:
+        image: ghcr.io/flaresolverr/flaresolverr:v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
+        container_name: flaresolverr
+        depends_on:
+            gluetun:
+                condition: service_healthy
+        environment:
+        -   TZ=${SERVER_TIME_ZONE}
+        network_mode: service:gluetun
+        restart: unless-stopped
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.5'
+                    memory: 500M
+        security_opt:
+        -   no-new-privileges:true
+    gluetun:
+        image: qmcgaw/gluetun:v3.41.4@sha256:c6ae7a7bc5b9c9e17eacd11e22ef9f08b0cda8a324df38178a5f7f39161cf891
+        container_name: gluetun
+        environment:
+        -   TZ=${SERVER_TIME_ZONE}
+        -   VPN_SERVICE_PROVIDER=mullvad
+        -   VPN_TYPE=wireguard
+        -   WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
+        -   WIREGUARD_ADDRESSES=${WIREGUARD_ADDRESSES}
+        restart: unless-stopped
+        labels:
+      # qBitTorrent
+        -   traefik.enable=true
+        -   traefik.http.routers.qbit.service=qbit
+        -   traefik.http.routers.qbit.entrypoints=private
+        -   traefik.http.routers.qbit.rule=Host(`qbit.${DOMAIN_NAME}`)
+        -   traefik.http.services.qbit.loadbalancer.server.port=8080
+      # Prowlarr
+        -   traefik.http.routers.prowlarr.service=prowlarr
+        -   traefik.http.routers.prowlarr.entrypoints=private
+        -   traefik.http.routers.prowlarr.rule=Host(`prowlarr.${DOMAIN_NAME}`)
+        -   traefik.http.services.prowlarr.loadbalancer.server.port=9696
+      # Radarr
+        -   traefik.http.routers.radarr.service=radarr
+        -   traefik.http.routers.radarr.entrypoints=private
+        -   traefik.http.routers.radarr.rule=Host(`radarr.${DOMAIN_NAME}`)
+        -   traefik.http.services.radarr.loadbalancer.server.port=7878
+      # Sonarr
+        -   traefik.http.routers.sonarr.service=sonarr
+        -   traefik.http.routers.sonarr.entrypoints=private
+        -   traefik.http.routers.sonarr.rule=Host(`sonarr.${DOMAIN_NAME}`)
+        -   traefik.http.services.sonarr.loadbalancer.server.port=8989
+        cap_add:
+        -   NET_ADMIN
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        devices:
+        -   /dev/net/tun:/dev/net/tun
+        security_opt:
+        -   no-new-privileges:true
+    prowlarr:
+        image: linuxserver/prowlarr:3.3.0-nightly@sha256:50617f493af1c4fd16137820f14f2e873d586d467ed7dd00c571af368eae40c7
+        container_name: prowlarr
+        depends_on:
+            gluetun:
+                condition: service_healthy
+        volumes:
+        -   /var/lib/homelab/config/prowlarr:/config
+        environment:
+        -   PUID=621
+        -   PGID=621
+        -   TZ=${SERVER_TIME_ZONE}
+        network_mode: service:gluetun
+        restart: unless-stopped
+        healthcheck:
+            test: [CMD, curl, -f, http://localhost:9696/ping]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 30s
+        cap_add:
+        -   CHOWN
+        -   SETUID
+        -   DAC_OVERRIDE
+        -   FOWNER
+        -   SETGID
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        security_opt:
+        -   no-new-privileges:true
+    qbittorrent:
+        image: linuxserver/qbittorrent:5.3.2-libtorrentv1@sha256:034d52a574d354fab418bfbb3d40034b5d376bb1e70cb4dc169ff478246a59da
+        container_name: qbittorrent
+        depends_on:
+            gluetun:
+                condition: service_healthy
+        volumes:
+        -   /var/lib/homelab/config/qbittorrent:/config
+        -   /mnt/wolfram/media/torrents:/media/torrents
+        environment:
+        -   PUID=621
+        -   PGID=621
+        -   TZ=${SERVER_TIME_ZONE}
+        -   WEBUI_PORT=8080
+        -   TORRENTING_PORT=6881
+        network_mode: service:gluetun
+        restart: unless-stopped
+        healthcheck:
+            test: [CMD, curl, -f, http://localhost:8080]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 30s
+        cap_add:
+        -   CHOWN
+        -   SETUID
+        -   DAC_OVERRIDE
+        -   FOWNER
+        -   SETGID
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        security_opt:
+        -   no-new-privileges:true
+    radarr:
+        image: linuxserver/radarr:7.2.0-develop@sha256:35baa07f1ceacc710f89d620dfe0f6a28e9fc54027f34301e63dd213acf8cb1d
+        container_name: radarr
+        depends_on:
+            gluetun:
+                condition: service_healthy
+        volumes:
+        -   /var/lib/homelab/data/radarr:/config
+        -   /mnt/wolfram/media:/media
+        environment:
+        -   PUID=621
+        -   PGID=621
+        -   TZ=${SERVER_TIME_ZONE}
+        network_mode: service:gluetun
+        restart: unless-stopped
+        healthcheck:
+            test: [CMD, curl, -f, http://localhost:7878/ping]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 15s
+        cap_add:
+        -   CHOWN
+        -   SETUID
+        -   DAC_OVERRIDE
+        -   FOWNER
+        -   SETGID
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        security_opt:
+        -   no-new-privileges:true
+    sonarr:
+        image: linuxserver/sonarr:5.0.0-develop@sha256:7faebbd38b5bcfd6613e0e6baf084718cef125e7627ebaa2d27e8e8fbe6b8915
+        container_name: sonarr
+        depends_on:
+            gluetun:
+                condition: service_healthy
+        volumes:
+        -   /var/lib/homelab/data/sonarr:/config
+        -   /mnt/wolfram/media:/media
+        environment:
+        -   PUID=621
+        -   PGID=621
+        -   TZ=${SERVER_TIME_ZONE}
+        network_mode: service:gluetun
+        restart: unless-stopped
+        healthcheck:
+            test: [CMD, curl, -f, http://localhost:8989/ping]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 15s
+        cap_add:
+        -   CHOWN
+        -   SETUID
+        -   DAC_OVERRIDE
+        -   FOWNER
+        -   SETGID
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        security_opt:
+        -   no-new-privileges:true
+networks:
+    default:
+        name: overlay
+        external: true
