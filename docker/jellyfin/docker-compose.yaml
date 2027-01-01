@@ -5,12 +5,12 @@ services:
         image: jellyfin/jellyfin:unstable@sha256:ef02eb18e9d3ef14eb5f1a0fd92e195417856bed6df6e5abd30528244257e65c
         container_name: jellyfin
         volumes:
-        -   /var/lib/homelab/config/jellyfin/jellyfin:/config
-        -   /var/lib/homelab/data/jellyfin/jellyfin/config_data:/config/data
-        -   /var/lib/homelab/data/jellyfin/jellyfin/config_metadata:/config/metadata
-        -   /var/lib/homelab/data/jellyfin/jellyfin/data:/data/jellyfin
-        -   /var/lib/homelab/cache/jellyfin/jellyfin/cache:/cache
-        -   /var/lib/homelab/cache/jellyfin/jellyfin/metadata:/data/jellyfin/metadata
+        -   /var/lib/homelab/config/jellyfin:/config
+        -   /var/lib/homelab/data/jellyfin/config_data:/config/data
+        -   /var/lib/homelab/data/jellyfin/config_metadata:/config/metadata
+        -   /var/lib/homelab/data/jellyfin/data:/data/jellyfin
+        -   /var/lib/homelab/cache/jellyfin/cache:/cache
+        -   /var/lib/homelab/cache/jellyfin/metadata:/data/jellyfin/metadata
         -   ${NAS_MEDIA_PATH_MAIN}:/data/nas_main:ro
         -   ${NAS_MEDIA_PATH}/movies:/data/nas_movies
         -   ${NAS_MEDIA_PATH}/shows:/data/nas_shows
