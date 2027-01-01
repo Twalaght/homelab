@@ -1,0 +1,32 @@
+---
+name: obsidian-livesync
+services:
+    obsidian_livesync:
+        image: couchdb:3.5.4@sha256:5f8a06dd9abc87a90bebd86aee882d402314d68ebc3149b916f82677d63ade8e
+        container_name: obsidian_livesync
+        volumes:
+        -   /var/lib/homelab/data/obsidian:/opt/couchdb/data
+        -   /var/lib/homelab/config/obsidian/local.ini:/opt/couchdb/etc/local.ini
+        environment:
+        -   COUCHDB_USER=${COUCHDB_USERNAME}
+        -   COUCHDB_PASSWORD=${COUCHDB_PASSWORD}
+        restart: unless-stopped
+        labels:
+        -   traefik.enable=true
+        -   traefik.http.routers.obsidian_livesync.entrypoints=public
+        -   traefik.http.routers.obsidian_livesync.rule=Host(`obsidian.${DOMAIN_NAME}`)
+        -   traefik.http.services.obsidian_livesync.loadbalancer.server.port=5984
+        user: 621:621
+        cap_drop:
+        -   ALL
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.2'
+                    memory: 500M
+        security_opt:
+        -   no-new-privileges:true
+networks:
+    default:
+        name: overlay
+        external: true
